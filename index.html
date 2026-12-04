@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#fff8f8" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#191113" media="(prefers-color-scheme: dark)">
+<meta property="og:title" content="Тебе приглашение 🎁">
+<meta property="og:description" content="Открывается только по личной ссылке">
+<title>По приглашению</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Balsamiq+Sans:wght@400;700&display=swap">
+<style>
+:root{--bg:#fff8f8;--fg:#22191b;--muted:#6b5a5e;--chip:#ffd9e2;--on-chip:#3a0718;--blob-a:#ffd9e2;--blob-b:#ebdcff}
+@media (prefers-color-scheme: dark){:root{--bg:#191113;--fg:#f0dee1;--muted:#d5c2c6;--chip:#703349;--on-chip:#ffd9e2;--blob-a:#3a2129;--blob-b:#2a2140}}
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%;background:var(--bg);color:var(--fg);font:700 16px/1.4 "Balsamiq Sans",system-ui,sans-serif}
+body{overflow-x:hidden;display:grid;place-items:center;min-height:100vh;min-height:100dvh}
+.blob{position:fixed;z-index:0;border-radius:42% 58% 63% 37% / 41% 44% 56% 59%;animation:float 18s ease-in-out infinite alternate}
+.blob.a{width:340px;height:340px;background:var(--blob-a);top:-120px;right:-110px}
+.blob.b{width:300px;height:300px;background:var(--blob-b);bottom:-110px;left:-120px;animation-duration:22s}
+@keyframes float{to{transform:translate(-24px,18px) rotate(25deg)}}
+main{position:relative;z-index:1;max-width:380px;padding:24px 16px;text-align:center}
+.big{font-size:72px;line-height:1;display:inline-block;animation:bob 2.4s ease-in-out infinite}
+@keyframes bob{50%{transform:translateY(-6px) rotate(-6deg)}}
+h1{font-size:26px;margin:16px 0 8px}
+p{margin:0;color:var(--muted);font-weight:400}
+.dots span{display:inline-block;animation:blink 1.2s infinite}.dots span:nth-child(2){animation-delay:.2s}.dots span:nth-child(3){animation-delay:.4s}
+@keyframes blink{50%{opacity:.2}}
+</style>
+</head>
+<body>
+<div class="blob a"></div><div class="blob b"></div>
+<main id="m">
+  <div class="big">🎁</div>
+  <h1>Открываю<span class="dots"><span>.</span><span>.</span><span>.</span></span></h1>
+</main>
+<script>
+// The site's files are encrypted. The key arrives in the link after "#" (never sent to any server),
+// is kept on this device, and handed to the service worker that decrypts pages and photos.
+const KEY_RE = /^[A-Za-z0-9_-]{43}$/;
+const m = document.getElementById("m");
+function show(icon, title, text){ m.innerHTML = `<div class="big">${icon}</div><h1>${title}</h1><p>${text}</p>`; }
+function talk(sw, msg){
+  return new Promise((ok, fail) => {
+    const ch = new MessageChannel();
+    ch.port1.onmessage = e => e.data && e.data.ok ? ok() : fail(new Error(e.data && e.data.error));
+    sw.postMessage(msg, [ch.port2]);
+    setTimeout(() => fail(new Error("timeout")), 8000);
+  });
+}
+(async () => {
+  let key = new URLSearchParams(location.hash.slice(1)).get("k") || "";
+  if (key) history.replaceState(null, "", "/");
+  try { key = key || localStorage.getItem("quest-k") || ""; } catch {}
+  if (!KEY_RE.test(key)) return show("🔒", "Сюда по приглашению", "Эта страница открывается только по личной ссылке.");
+  if (!("serviceWorker" in navigator)) return show("😕", "Браузер не подходит", "Открой ссылку в Chrome или Safari.");
+  try {
+    await navigator.serviceWorker.register("/sw.js", { scope: "/" });
+    const reg = await navigator.serviceWorker.ready;
+    await talk(reg.active, { type: "key", key });   // the worker checks the key on a real file
+    try { localStorage.setItem("quest-k", key); } catch {}
+    location.replace("/card.html");
+  } catch (err) {
+    try { localStorage.removeItem("quest-k"); } catch {}
+    show("🔒", "Ссылка не подошла", "Похоже, ссылка скопировалась не целиком. Попроси её ещё раз.");
+  }
+})();
+</script>
+</body>
+</html>
