@@ -55,6 +55,11 @@ function talk(sw, msg){
 }
 (async () => {
   let key = new URLSearchParams(location.hash.slice(1)).get("k") || "";
+  // decryption needs HTTPS; without it (e.g. while the certificate is still being issued) keep the link as is
+  if (!window.isSecureContext) {
+    if (location.protocol === "http:" && key) return show("⏳", "Сайт ещё просыпается", "Защищённое соединение пока настраивается. Открой эту же ссылку чуть позже — всё заработает.");
+    return show("🔒", "Сюда по приглашению", "Эта страница открывается только по личной ссылке.");
+  }
   if (key) history.replaceState(null, "", "/");
   try { key = key || localStorage.getItem("quest-k") || ""; } catch {}
   if (!KEY_RE.test(key)) return show("🔒", "Сюда по приглашению", "Эта страница открывается только по личной ссылке.");
@@ -66,8 +71,13 @@ function talk(sw, msg){
     try { localStorage.setItem("quest-k", key); } catch {}
     location.replace("/card.html");
   } catch (err) {
-    try { localStorage.removeItem("quest-k"); } catch {}
-    show("🔒", "Ссылка не подошла", "Похоже, ссылка скопировалась не целиком. Попроси её ещё раз.");
+    if (/wrong key/.test(err && err.message)) {
+      try { localStorage.removeItem("quest-k"); } catch {}
+      return show("🔒", "Ссылка не подошла", "Похоже, ссылка скопировалась не целиком. Попроси её ещё раз.");
+    }
+    // anything else (no network, browser hiccup) — keep the key and suggest a retry
+    try { localStorage.setItem("quest-k", key); } catch {}
+    show("😕", "Не получилось открыть", "Проверь интернет и обнови страницу.");
   }
 })();
 </script>
